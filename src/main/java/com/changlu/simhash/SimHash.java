@@ -3,31 +3,21 @@ package com.changlu.simhash;
 import com.hankcs.hanlp.HanLP;
 import com.hankcs.hanlp.seg.common.Term;
 
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * SimHash算法实现类
+ * 优化版的SimHash算法实现
  * @author 13617
  */
 public class SimHash {
-    /** 待处理文本 */
     private final String tokens;
-    /** SimHash值 */
-    private final BigInteger simHashValue;
-    /** 哈希位数 */
+    private final long simHashValue;
     private static final int HASH_BITS = 64;
 
-    /**
-     * 构造函数
-     * @param text 待处理文本
-     */
     public SimHash(final String text) {
         this.tokens = text;
         this.simHashValue = generateSimHash();
@@ -35,9 +25,8 @@ public class SimHash {
 
     /**
      * 生成SimHash值
-     * @return SimHash指纹
      */
-    private BigInteger generateSimHash() {
+    private long generateSimHash() {
         final List<Term> termList = HanLP.segment(tokens);
         final Map<String, Integer> wordMap = new HashMap<>();
 
@@ -52,13 +41,10 @@ public class SimHash {
         for (final Map.Entry<String, Integer> entry : wordMap.entrySet()) {
             final String word = entry.getKey();
             final int weight = entry.getValue();
-            final BigInteger wordHash = hash(word);
+            final long wordHash = hash(word);
 
             for (int bitIndex = 0; bitIndex < HASH_BITS; bitIndex++) {
-                final BigInteger bitmask = BigInteger.ONE.shiftLeft(bitIndex);
-                final boolean isBitSet = wordHash.and(bitmask).signum() != 0;
-
-                if (isBitSet) {
+                if ((wordHash & (1L << bitIndex)) != 0) {
                     featureVector[bitIndex] += weight;
                 } else {
                     featureVector[bitIndex] -= weight;
@@ -66,69 +52,50 @@ public class SimHash {
             }
         }
 
-        BigInteger fingerprint = BigInteger.ZERO;
+        long fingerprint = 0L;
         for (int bitIndex = 0; bitIndex < HASH_BITS; bitIndex++) {
             if (featureVector[bitIndex] > 0) {
-                fingerprint = fingerprint.setBit(bitIndex);
+                fingerprint |= (1L << bitIndex);
             }
         }
         return fingerprint;
     }
 
     /**
-     * 计算字符串哈希值
-     * @param source 源字符串
-     * @return 哈希值
+     * 更快的哈希函数（替换MD5）
      */
-    private BigInteger hash(final String source) {
-        BigInteger result = BigInteger.ZERO;
-
-        if (source != null && !source.isEmpty()) {
-            try {
-                final MessageDigest messageDigest = MessageDigest.getInstance("MD5");
-                final byte[] bytes = messageDigest.digest(source.getBytes(StandardCharsets.UTF_8));
-                final BigInteger bigInt = new BigInteger(1, bytes);
-                result = bigInt.and(BigInteger.ONE.shiftLeft(HASH_BITS).subtract(BigInteger.ONE));
-            } catch (NoSuchAlgorithmException ignored) {
-            }
+    private long hash(final String source) {
+        if (source == null || source.isEmpty()) {
+            return 0L;
         }
 
-        return result;
+        // ✅ 使用更快的FNV-1a哈希算法
+        long hash = 0x811c9dc5L;
+        final byte[] bytes = source.getBytes(StandardCharsets.UTF_8);
+
+        for (final byte b : bytes) {
+            hash ^= (b & 0xff);
+            hash *= 0x01000193L;
+        }
+
+        return hash;
     }
 
     /**
-     * 计算汉明距离
-     * @param other 另一个SimHash对象
-     * @return 汉明距离
+     * 计算汉明距离（优化版）
      */
     public int hammingDistance(final SimHash other) {
-        final BigInteger xorResult = this.simHashValue.xor(other.simHashValue);
-        int distance = 0;
-        BigInteger temp = xorResult;
-
-        while (temp.signum() != 0) {
-            distance++;
-            temp = temp.and(temp.subtract(BigInteger.ONE));
-        }
-
-        return distance;
+        final long xorResult = this.simHashValue ^ other.simHashValue;
+        return Long.bitCount(xorResult);
     }
 
     /**
      * 计算相似度
-     * @param other 另一个SimHash对象
-     * @return 相似度（0.0到1.0）
      */
     public double getSimilarity(final SimHash other) {
-        double similarity = 0.0;
-
-        if (!this.simHashValue.equals(BigInteger.ZERO) &&
-                !other.simHashValue.equals(BigInteger.ZERO)) {
-            final int distance = hammingDistance(other);
-            similarity = 1.0 - (double) distance / HASH_BITS;
-            similarity = Math.max(0.0, Math.min(1.0, similarity));
-        }
-
-        return similarity;
+        final int distance = hammingDistance(other);
+        return 1.0 - (double) distance / HASH_BITS;
     }
+
+
 }
