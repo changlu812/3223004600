@@ -1,17 +1,27 @@
 package com.changlu.simhash;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
-public class TextUtils {
-
-    public static String readFile(String filePath) throws IOException {
-        return new String(Files.readAllBytes(Paths.get(filePath)), "UTF-8");
+/**
+ * 文本工具类
+ * @author 13617
+ */
+public final class TextUtils {
+    private TextUtils() {
+        throw new UnsupportedOperationException("Utility class");
     }
 
-    public static void writeResult(String filePath, double result) throws IOException {
-        String content = String.format("%.2f", result * 100); // 转换为百分比并保留两位小数
-        Files.write(Paths.get(filePath), content.getBytes("UTF-8"));
+    public static String readFile(final String filePath) throws IOException {
+        final byte[] bytes = Files.readAllBytes(Paths.get(filePath));
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    public static void writeResult(final String filePath, final double result) throws IOException {
+        final String content = String.format("%.2f", result);
+        final byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        Files.write(Paths.get(filePath), bytes);
     }
 }

@@ -1,90 +1,134 @@
 package com.changlu.simhash;
+
 import com.hankcs.hanlp.HanLP;
 import com.hankcs.hanlp.seg.common.Term;
 
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * SimHash算法实现类
+ * @author 13617
+ */
 public class SimHash {
-
+    /** 待处理文本 */
     private final String tokens;
-    private BigInteger simHashValue;
-    private final int hashBits = 64; // 指纹位数
+    /** SimHash值 */
+    private final BigInteger simHashValue;
+    /** 哈希位数 */
+    private static final int HASH_BITS = 64;
 
-    public SimHash(String text) {
+    /**
+     * 构造函数
+     * @param text 待处理文本
+     */
+    public SimHash(final String text) {
         this.tokens = text;
         this.simHashValue = generateSimHash();
     }
 
+    /**
+     * 生成SimHash值
+     * @return SimHash指纹
+     */
     private BigInteger generateSimHash() {
-        // 1. 中文分词 (使用HanLP库)
-        List<Term> termList = HanLP.segment(tokens);
-        Map<String, Integer> wordMap = new HashMap<>();
-        for (Term term : termList) {
-            String word = term.word;
+        final List<Term> termList = HanLP.segment(tokens);
+        final Map<String, Integer> wordMap = new HashMap<>();
+
+        for (final Term term : termList) {
+            final String word = term.word;
             wordMap.put(word, wordMap.getOrDefault(word, 0) + 1);
         }
 
-        // 2. 初始化特征向量数组
-        int[] featureVector = new int[hashBits];
+        final int[] featureVector = new int[HASH_BITS];
+        Arrays.fill(featureVector, 0);
 
-        // 3. 对每个词进行计算
-        for (Map.Entry<String, Integer> entry : wordMap.entrySet()) {
-            String word = entry.getKey();
-            int weight = entry.getValue(); // 使用词频作为权重
-            BigInteger wordHash = hash(word);
+        for (final Map.Entry<String, Integer> entry : wordMap.entrySet()) {
+            final String word = entry.getKey();
+            final int weight = entry.getValue();
+            final BigInteger wordHash = hash(word);
 
-            for (int i = 0; i < hashBits; i++) {
-                BigInteger bitmask = BigInteger.ONE.shiftLeft(i);
-                // 如果该位为1，则加上权重；否则减去权重
-                if (wordHash.and(bitmask).signum() != 0) {
-                    featureVector[i] += weight;
+            for (int bitIndex = 0; bitIndex < HASH_BITS; bitIndex++) {
+                final BigInteger bitmask = BigInteger.ONE.shiftLeft(bitIndex);
+                final boolean isBitSet = wordHash.and(bitmask).signum() != 0;
+
+                if (isBitSet) {
+                    featureVector[bitIndex] += weight;
                 } else {
-                    featureVector[i] -= weight;
+                    featureVector[bitIndex] -= weight;
                 }
             }
         }
 
-        // 4. 生成指纹
         BigInteger fingerprint = BigInteger.ZERO;
-        for (int i = 0; i < hashBits; i++) {
-            if (featureVector[i] > 0) {
-                fingerprint = fingerprint.add(BigInteger.ONE.shiftLeft(i));
+        for (int bitIndex = 0; bitIndex < HASH_BITS; bitIndex++) {
+            if (featureVector[bitIndex] > 0) {
+                fingerprint = fingerprint.setBit(bitIndex);
             }
         }
         return fingerprint;
     }
 
-    private BigInteger hash(String source) {
-        if (source == null || source.isEmpty()) {
-            return BigInteger.ZERO;
+    /**
+     * 计算字符串哈希值
+     * @param source 源字符串
+     * @return 哈希值
+     */
+    private BigInteger hash(final String source) {
+        BigInteger result = BigInteger.ZERO;
+
+        if (source != null && !source.isEmpty()) {
+            try {
+                final MessageDigest messageDigest = MessageDigest.getInstance("MD5");
+                final byte[] bytes = messageDigest.digest(source.getBytes(StandardCharsets.UTF_8));
+                final BigInteger bigInt = new BigInteger(1, bytes);
+                result = bigInt.and(BigInteger.ONE.shiftLeft(HASH_BITS).subtract(BigInteger.ONE));
+            } catch (NoSuchAlgorithmException ignored) {
+            }
         }
-        try {
-            // 使用MD5生成哈希，然后截取为64位
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
-            byte[] bytes = md.digest(source.getBytes("UTF-8"));
-            BigInteger result = new BigInteger(1, bytes);
-            // 取MD5的前64位
-            return result.and(BigInteger.ONE.shiftLeft(hashBits).subtract(BigInteger.ONE));
-        } catch (Exception e) {
-            return BigInteger.ZERO;
-        }
+
+        return result;
     }
 
-    public int hammingDistance(SimHash other) {
-        BigInteger x = this.simHashValue.xor(other.simHashValue);
+    /**
+     * 计算汉明距离
+     * @param other 另一个SimHash对象
+     * @return 汉明距离
+     */
+    public int hammingDistance(final SimHash other) {
+        final BigInteger xorResult = this.simHashValue.xor(other.simHashValue);
         int distance = 0;
-        while (x.signum() != 0) {
-            distance += 1;
-            x = x.and(x.subtract(BigInteger.ONE)); // 清除最低位的1
+        BigInteger temp = xorResult;
+
+        while (temp.signum() != 0) {
+            distance++;
+            temp = temp.and(temp.subtract(BigInteger.ONE));
         }
+
         return distance;
     }
 
-    public double getSimilarity(SimHash other) {
-        int distance = hammingDistance(other);
-        return 1.0 - (double) distance / hashBits;
+    /**
+     * 计算相似度
+     * @param other 另一个SimHash对象
+     * @return 相似度（0.0到1.0）
+     */
+    public double getSimilarity(final SimHash other) {
+        double similarity = 0.0;
+
+        if (!this.simHashValue.equals(BigInteger.ZERO) &&
+                !other.simHashValue.equals(BigInteger.ZERO)) {
+            final int distance = hammingDistance(other);
+            similarity = 1.0 - (double) distance / HASH_BITS;
+            similarity = Math.max(0.0, Math.min(1.0, similarity));
+        }
+
+        return similarity;
     }
 }

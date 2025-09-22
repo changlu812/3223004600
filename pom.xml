@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.yourname</groupId>
+    <groupId>com.changlu</groupId>
     <artifactId>plagiarism-checker</artifactId>
     <version>1.0-SNAPSHOT</version>
 
@@ -12,8 +12,11 @@
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <maven.compiler.encoding>UTF-8</maven.compiler.encoding>
         <junit.version>5.9.3</junit.version>
     </properties>
+
 
     <dependencies>
         <!-- 单元测试 -->
@@ -41,7 +44,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>com.yourname.plagiarismchecker.Main</mainClass>
+                            <mainClass>com.changlu.simhash.Main</mainClass>
                         </manifest>
                     </archive>
                     <descriptorRefs>
@@ -78,6 +81,71 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>3.3.1</version> <!-- 使用一个确定存在的版本 -->
+                <configuration>
+                    <configLocation>google_checks.xml</configLocation>
+                    <!-- 移除了不支持的 <encoding> 标签 -->
+                    <consoleOutput>true</consoleOutput>
+                    <failsOnError>true</failsOnError>
+                </configuration>
+                <executions>
+                    <execution>
+                        <phase>verify</phase> <!-- 在verify阶段运行 -->
+                        <goals>
+                            <goal>check</goal> <!-- 这是唯一正确的goal -->
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+
+            <!-- 2. PMD 插件 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <version>3.21.0</version>
+                <configuration>
+                    <rulesets>
+                        <ruleset>pmd-ruleset.xml</ruleset>
+                    </rulesets>
+                </configuration>
+            </plugin>
+
+            <!-- 3. SpotBugs 插件 -->
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <version>4.7.3.5</version>
+                <configuration>
+                    <effort>Max</effort> <!-- 检查强度 -->
+                    <threshold>Low</threshold> <!-- 报告阈值，Low最严格 -->
+                    <failOnError>true</failOnError>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+                <configuration>
+                    <argLine>-Dfile.encoding=UTF-8</argLine>
+                    <systemPropertyVariables>
+                        <file.encoding>UTF-8</file.encoding>
+                    </systemPropertyVariables>
+                    <redirectTestOutputToFile>true</redirectTestOutputToFile> <!-- 将测试输出重定向到文件 -->
+                    <trimStackTrace>false</trimStackTrace>
+                </configuration>
+            </plugin>
+
         </plugins>
     </build>
 </project>

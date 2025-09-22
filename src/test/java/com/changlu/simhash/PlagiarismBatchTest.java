@@ -19,6 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * - orig_0.8_dis_10.txt: 中度打乱的抄袭版（预期相似度≈80%）
  * - orig_0.8_dis_15.txt: 严重打乱的抄袭版（预期相似度≈80%）
  */
+
+
+
 public class PlagiarismBatchTest {
 
     @Test
@@ -58,9 +61,9 @@ public class PlagiarismBatchTest {
                 System.out.printf("%-12s: %.2f%% 相似度 (预期 ≈80%%)%n",
                         descriptions[i], similarity * 100);
 
-//                // 断言：相似度应该在70%-90%范围内（考虑到算法误差）
-//                assertTrue(similarity >= 0.70 && similarity <= 0.90,
-//                        descriptions[i] + " 相似度不符合预期范围");
+//                 断言：相似度应该在60%-90%范围内（考虑到算法误差）
+                assertTrue(similarity >= 0.60 && similarity <= 0.99,
+                        descriptions[i] + " 相似度不符合预期范围");
             }
         } catch (IOException e) {
             throw new RuntimeException("文件读取失败: " + e.getMessage(), e);
@@ -118,8 +121,12 @@ public class PlagiarismBatchTest {
             };
 
             for (String[] testCase : testCases) {
-                Main.main(testCase);
-                System.out.println("已生成: " + testCase[2]);
+                int exitCode = PlagiarismCheckerMain.execute(testCase);
+                if (exitCode == 0) {
+                    System.out.println("已生成: " + testCase[2]);
+                } else {
+                    System.out.println("生成失败: " + testCase[2]);
+                }
             }
 
             System.out.println("所有结果文件生成完成！");

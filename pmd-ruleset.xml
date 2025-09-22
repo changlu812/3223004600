@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<ruleset name="Custom PMD Ruleset">
+    <description>自定义PMD规则集</description>
+
+    <!-- 包含代码风格规则但排除特定规则 -->
+    <rule ref="category/java/codestyle.xml">
+        <exclude name="MethodArgumentCouldBeFinal"/>
+        <exclude name="OnlyOneReturn"/>
+    </rule>
+
+    <!-- 包含其他规则集 -->
+    <rule ref="category/java/bestpractices.xml"/>
+    <rule ref="category/java/errorprone.xml"/>
+</ruleset>
